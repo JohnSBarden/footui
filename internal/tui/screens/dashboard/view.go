@@ -59,8 +59,8 @@ func (m *Model) header() string {
 	return left
 }
 
-// renderCard gives the selected card a heavier border so it stands out
-// without colour.
+// renderCard gives the selected card a heavier border, and a live one a
+// double border, so each stands out without colour.
 func (m *Model) renderCard(c Card, selected bool, width int) string {
 	th := m.deps.Theme
 	inner := max(width-4, 8)
@@ -82,10 +82,10 @@ func (m *Model) renderCard(c Card, selected bool, width int) string {
 
 	style := th.Panel.Width(inner + 2)
 	body := strings.Join(lines, "\n")
-	if selected {
-		return m.selectedCard(body, inner)
+	if live := m.live(c); selected || live {
+		return m.framedCard(body, inner, selected, live)
 	}
-	// No scarf on the selected card: selection stays the loudest thing.
+	// No scarf on a framed card: its border is the loudest thing.
 	if c.Group == GroupClubs && !c.Missing {
 		col := c.Colors[c.Team.ID]
 		return components.ScarfTop(th, col.PrimaryHex, col.SecondaryHex, inner+4) + "\n" +

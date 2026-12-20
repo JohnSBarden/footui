@@ -29,6 +29,11 @@ var (
 		key.WithKeys("r", "ctrl+r"),
 		key.WithHelp("r", "refresh"),
 	)
+	// RefreshAll refreshes every card on the matchday board.
+	RefreshAll = key.NewBinding(
+		key.WithKeys("R"),
+		key.WithHelp("R", "refresh all"),
+	)
 	// RefreshFromTextEntry is advertised while a text box has focus.
 	RefreshFromTextEntry = key.NewBinding(
 		key.WithKeys("ctrl+r"),

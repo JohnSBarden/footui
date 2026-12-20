@@ -155,6 +155,9 @@ func (m *Model) inFlight(c Card) (running, waiting bool) {
 	if c.Group == GroupNations {
 		keys = append(keys, core.RefreshRequest{TeamID: c.Team.ID}.Key(), core.RefreshRequest{Nations: c.Team.Gender}.Key())
 	}
+	if c.Group == GroupClubs && c.Team.ID != "" {
+		keys = append(keys, core.RefreshRequest{TeamID: c.Team.ID}.Key())
+	}
 	for _, k := range keys {
 		running = running || m.active[k]
 		waiting = waiting || m.pending[k]

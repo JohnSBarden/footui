@@ -5,56 +5,47 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 
+	"github.com/JohnSBarden/footui/internal/tui/components"
 	"github.com/JohnSBarden/footui/internal/tui/styles"
 )
 
-// The glint laps the selected card's border clockwise every lapFrames.
+// Glints lap a card's border clockwise in about lapFrames. The selected
+// card has one; a live card has two chasing each other.
 const (
 	lapFrames = 40
 	glintLen  = 5
+	liveLen   = 6
+	liveGlint = 2
 )
 
-func (m *Model) selectedCard(body string, inner int) string {
+// framedCard draws a selected or live card. Selected stays the loudest: a
+// heavy accent border. Live alone is a quiet border with accent comets.
+func (m *Model) framedCard(body string, inner int, selected, live bool) string {
 	th := m.deps.Theme
 	box := lipgloss.NewStyle().Padding(0, 1).Width(inner + 2).Render(body)
 	if th.NoColor {
-		return lipgloss.NewStyle().Border(lipgloss.ThickBorder()).Render(box)
+		border := lipgloss.DoubleBorder()
+		if selected {
+			border = lipgloss.ThickBorder()
+		}
+		return lipgloss.NewStyle().Border(border).Render(box)
 	}
 	rows := strings.Split(box, "\n")
-	w, h := inner+4, len(rows)
-	perimeter := 2*w + 2*h
-	head := m.frame * max(perimeter/lapFrames, 1) % perimeter
-	// i is the clockwise border index from the top-left corner.
-	lit := func(i int) bool { return (head-i+perimeter)%perimeter < glintLen }
-
-	base := lipgloss.NewStyle().Foreground(th.Palette.Accent)
-	glint := lipgloss.NewStyle().Foreground(th.Palette.Text).Bold(true)
-	edge := func(glyphs []rune, index func(int) int) string {
-		var b strings.Builder
-		for start := 0; start < len(glyphs); {
-			on := lit(index(start))
-			end := start + 1
-			for end < len(glyphs) && lit(index(end)) == on {
-				end++
-			}
-			style := base
-			if on {
-				style = glint
-			}
-			b.WriteString(style.Render(string(glyphs[start:end])))
-			start = end
+	g := components.Glint{W: inner + 4, H: len(rows), Lap: lapFrames}
+	if selected {
+		for i, row := range rows {
+			rows[i] = styles.Shade(row, th.Shade)
 		}
-		return b.String()
+		g.Frame, g.Len = m.frame, glintLen
+		if live {
+			g.Comets = liveGlint
+		}
+		base := lipgloss.NewStyle().Foreground(th.Palette.Accent)
+		lit := lipgloss.NewStyle().Foreground(th.Palette.Text).Bold(true)
+		return g.Box(rows, lipgloss.ThickBorder(), base, lit)
 	}
-	cell := func(glyph rune, i int) string { return edge([]rune{glyph}, func(int) int { return i }) }
-
-	bar := []rune("┏" + strings.Repeat("━", w-2) + "┓")
-	out := make([]string, 0, h+2)
-	out = append(out, edge(bar, func(x int) int { return x }))
-	for y, row := range rows {
-		out = append(out, cell('┃', 2*w+2*h-1-y)+styles.Shade(row, th.Shade)+cell('┃', w+y))
-	}
-	bar = []rune("┗" + strings.Repeat("━", w-2) + "┛")
-	out = append(out, edge(bar, func(x int) int { return 2*w + h - 1 - x }))
-	return strings.Join(out, "\n")
+	g.Frame, g.Len, g.Comets = m.tick, liveLen, liveGlint
+	base := lipgloss.NewStyle().Foreground(th.Palette.Border)
+	lit := lipgloss.NewStyle().Foreground(th.Palette.Accent).Bold(true)
+	return g.Box(rows, lipgloss.RoundedBorder(), base, lit)
 }
