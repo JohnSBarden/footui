@@ -140,8 +140,10 @@ type Model struct {
 
 	// logOpen is whether the app's log panel is showing, for the button.
 	logOpen bool
-	// frame counts animation frames since the cursor last moved.
+	// frame counts animation frames since the cursor last moved; tick
+	// counts them all, for live borders.
 	frame int
+	tick  int
 
 	width  int
 	height int
@@ -161,7 +163,7 @@ func (m *Model) Title() string { return Title }
 // Keys implements core.Screen.
 func (m *Model) Keys() core.KeyMap {
 	return core.KeyMap{
-		Short: []key.Binding{keys.MoveCard, keys.Open, keys.Scores},
+		Short: []key.Binding{keys.MoveCard, keys.Open, keys.Scores, keys.RefreshAll},
 	}
 }
 

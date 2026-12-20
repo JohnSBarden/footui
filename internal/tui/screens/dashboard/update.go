@@ -23,6 +23,8 @@ func (m *Model) Update(msg tea.Msg) (core.Screen, tea.Cmd) {
 
 	case core.FrameMsg:
 		m.frame++
+		m.tick++
+		m.strip.Frame, m.strip.Now = m.tick, now()
 		return m, nil
 
 	case core.RefreshQueueMsg:
@@ -38,6 +40,7 @@ func (m *Model) Update(msg tea.Msg) (core.Screen, tea.Cmd) {
 	case cardsLoadedMsg:
 		m.cards = msg.cards
 		m.strip = msg.strip
+		m.strip.LiveBorders, m.strip.Frame = true, m.tick
 		m.loading = false
 		m.err = nil
 		if m.cursor >= len(m.cards) {
@@ -103,6 +106,12 @@ func (m *Model) handleKey(msg tea.KeyMsg) (core.Screen, tea.Cmd) {
 		}
 	case "enter":
 		return m, m.open()
+	case "R":
+		reqs := m.refreshAll()
+		if len(reqs) == 0 {
+			return m, core.Status("nothing on the board to refresh — star a league, club, nation or player first")
+		}
+		return m, core.RequestRefresh(reqs...)
 	}
 	return m, nil
 }

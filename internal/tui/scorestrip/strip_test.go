@@ -187,3 +187,95 @@ func TestStripArrows(t *testing.T) {
 		t.Errorf("at the start, only the right arrow:\n%s", out)
 	}
 }
+
+// column is the rune offset of glyph in line, -1 if absent.
+func column(line, glyph string, nth int) int {
+	runes := []rune(line)
+	for i, r := range runes {
+		if string(r) == glyph {
+			if nth == 0 {
+				return i
+			}
+			nth--
+		}
+	}
+	return -1
+}
+
+// A live game's tile is boxed: its day in the top edge, its sides on the
+// separators, and a bottom row the strip grows for it.
+func TestLiveTilesAreBoxed(t *testing.T) {
+	live := game("live", -40*time.Minute, "ars", "che")
+	live.Status, live.HomeScore, live.AwayScore = models.MatchInPlay, ptr(1), ptr(0)
+	s := strip(game("ft", -2*day, "mci", "tot", 2, 1), live, game("ko", day, "bha", "bou"))
+	if s.Height() != Lines {
+		t.Fatal("boxes are only drawn when asked for")
+	}
+	s.LiveBorders = true
+	if s.Height() != Lines+1 {
+		t.Fatalf("height %d: a box needs a bottom row", s.Height())
+	}
+	out := ansi.Strip(s.View(styles.Plain(), 120))
+	lines := strings.Split(out, "\n")
+	if len(lines) != Lines+1 {
+		t.Fatalf("%d lines:\n%s", len(lines), out)
+	}
+	left, right := column(lines[0], "╭", 0), column(lines[0], "╮", 0)
+	if left < 0 || right <= left || !strings.Contains(lines[0], "Today ─") {
+		t.Fatalf("top edge %q", lines[0])
+	}
+	for y := 1; y < Lines; y++ {
+		if column(lines[y], "│", 0) != left || column(lines[y], "│", 1) != right {
+			t.Errorf("row %d sides don't line up with the corners:\n%s", y, out)
+		}
+	}
+	if column(lines[Lines], "╰", 0) != left || column(lines[Lines], "╯", 0) != right {
+		t.Errorf("bottom edge %q", lines[Lines])
+	}
+	if strings.Count(out, "╭") != 1 {
+		t.Errorf("only the live game is boxed:\n%s", out)
+	}
+}
+
+// Two live games side by side share a side.
+func TestNeighbouringLiveTilesShareASide(t *testing.T) {
+	a := game("a", -40*time.Minute, "ars", "che")
+	b := game("b", -20*time.Minute, "liv", "eve")
+	s := strip(a, b)
+	s.LiveBorders = true
+	out := ansi.Strip(s.View(styles.Plain(), 120))
+	lines := strings.Split(out, "\n")
+	if !strings.Contains(lines[0], "┬") || !strings.Contains(lines[Lines], "┴") {
+		t.Errorf("no shared side:\n%s", out)
+	}
+	if column(lines[0], "╭", 0) != 1 {
+		t.Errorf("the first tile's box sits in the margin:\n%s", out)
+	}
+}
+
+// A game that kicked off long ago without a result isn't boxed.
+func TestStaleGamesAreNotBoxed(t *testing.T) {
+	s := strip(game("due", -5*time.Hour, "new", "ful"))
+	s.LiveBorders = true
+	if s.Height() != Lines || strings.Contains(ansi.Strip(s.View(styles.Plain(), 120)), "╭") {
+		t.Error("a game five hours past kickoff is over")
+	}
+}
+
+// A game stuck "in play" from yesterday doesn't hide one on now.
+func TestStripOpensOnTheLiveGame(t *testing.T) {
+	stuck := game("stuck", -day, "a", "b")
+	stuck.Status = models.MatchInPlay
+	ms := []models.Match{stuck}
+	for i := range 6 {
+		ms = append(ms, game(string(rune('c'+i)), time.Duration(i-8)*time.Hour, "h", "v", 1, 0))
+	}
+	ms = append(ms, game("live", -20*time.Minute, "x", "y"), game("next", day, "h", "v"))
+	s := strip(ms...)
+	n, _ := fit(120)
+	first := s.start(n)
+	shown := ids(s.Matches[first:min(first+n, len(s.Matches))])
+	if !strings.Contains(shown, "live") {
+		t.Errorf("shows %q, missing the live game", shown)
+	}
+}

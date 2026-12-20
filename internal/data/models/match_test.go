@@ -94,3 +94,27 @@ func TestCupsAreClubCompetitionsNotInternationalOnes(t *testing.T) {
 		t.Error("a league is not a cup")
 	}
 }
+
+func TestLive(t *testing.T) {
+	now := time.Date(2026, 12, 19, 15, 0, 0, 0, time.UTC)
+	at := func(ago time.Duration, status string) Match { return Match{Kickoff: now.Add(-ago), Status: status} }
+	for _, c := range []struct {
+		name string
+		m    Match
+		want bool
+	}{
+		{"in play", at(time.Hour, MatchInPlay), true},
+		{"in play into extra time", at(150*time.Minute, MatchInPlay), true},
+		{"in play long ago", at(4*time.Hour, MatchInPlay), false},
+		{"kicked off, no result cached", at(30*time.Minute, MatchScheduled), true},
+		{"scheduled long ago", at(3*time.Hour, MatchScheduled), false},
+		{"not yet", at(-time.Hour, MatchScheduled), false},
+		{"finished", at(30*time.Minute, MatchFullTime), false},
+		{"postponed", at(30*time.Minute, MatchPostponed), false},
+		{"no kickoff", Match{Status: MatchInPlay}, false},
+	} {
+		if got := c.m.Live(now); got != c.want {
+			t.Errorf("%s: Live = %v", c.name, got)
+		}
+	}
+}

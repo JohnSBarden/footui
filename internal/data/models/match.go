@@ -67,6 +67,29 @@ func (m Match) Finished() bool {
 	return false
 }
 
+// A match counts as live from kickoff for liveSpan, longer once the
+// source has said it's in play, to allow for extra time and penalties.
+const (
+	liveSpan       = 2 * time.Hour
+	inPlayLiveSpan = 3 * time.Hour
+)
+
+// Live reports whether the match is being played at now. Cached data lags,
+// so a kicked-off match without a result counts for a while too; neither
+// counts once it's old enough that it must have finished.
+func (m Match) Live(now time.Time) bool {
+	if m.Kickoff.IsZero() || m.Kickoff.After(now) {
+		return false
+	}
+	switch m.Status {
+	case MatchInPlay:
+		return now.Sub(m.Kickoff) < inPlayLiveSpan
+	case MatchScheduled, "":
+		return now.Sub(m.Kickoff) < liveSpan
+	}
+	return false
+}
+
 // Involves reports whether teamID played in the match.
 func (m Match) Involves(teamID string) bool {
 	return m.HomeTeamID == teamID || m.AwayTeamID == teamID
